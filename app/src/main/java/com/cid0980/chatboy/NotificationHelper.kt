@@ -104,6 +104,7 @@ object NotificationHelper {
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
             .setStyle(style)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOnlyAlertOnce(isSelf)
