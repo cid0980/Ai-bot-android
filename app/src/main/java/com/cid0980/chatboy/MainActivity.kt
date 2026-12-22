@@ -56,11 +56,17 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         isInForeground = true
-        if (::webView.isInitialized) webView.onResume()
+        if (::webView.isInitialized) {
+            webView.onResume()
+            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',vis:true}));}catch(e){}}", null)
+        }
     }
 
     override fun onPause() {
         isInForeground = false
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',vis:false}));}catch(e){}}", null)
+        }
         super.onPause()
         // Intentionally do NOT pause WebView timers so incoming WebSocket messages
         // can still trigger native notifications with inline Reply while backgrounded.
@@ -82,6 +88,27 @@ class MainActivity : AppCompatActivity() {
               const origWS = window.WebSocket;
               window.WebSocket = function(url, protocols) {
                 const ws = protocols ? new origWS(url, protocols) : new origWS(url);
+                window.__cbActiveWS = ws;
+                const syncCfg = () => {
+                  try {
+                    const req = indexedDB.open('cb_notif_cfg', 1);
+                    req.onsuccess = function() {
+                      try {
+                        const db = req.result;
+                        const tx = db.transaction('cfg', 'readonly');
+                        const g = tx.objectStore('cfg').get('main');
+                        g.onsuccess = function() {
+                          const cfg = g.result;
+                          if (cfg && cfg.roomId && cfg.keyB64 && window.ChatBoyAndroid && window.ChatBoyAndroid.syncFcmConfig) {
+                            window.ChatBoyAndroid.syncFcmConfig(cfg.roomId || '', cfg.subId || '', cfg.keyB64, cfg.senderName || '');
+                          }
+                        };
+                      } catch (e) {}
+                    };
+                  } catch (e) {}
+                };
+                ws.addEventListener('open', function() { setTimeout(syncCfg, 1500); });
+                setTimeout(syncCfg, 3000);
                 ws.addEventListener('message', async function(ev) {
                   try {
                     if (!window.ChatBoyAndroid || window.ChatBoyAndroid.isForeground()) return;
@@ -123,6 +150,44 @@ class MainActivity : AppCompatActivity() {
     inner class ChatBoyBridge {
         @JavascriptInterface
         fun isForeground(): Boolean = isInForeground
+
+        @JavascriptInterface
+        fun syncFcmConfig(roomId: String, subId: String, keyB64: String, senderName: String) {
+            if (roomId.isBlank() || keyB64.isBlank()) return
+            val prefs = applicationContext.getSharedPreferences("cb_fcm", MODE_PRIVATE)
+            prefs.edit()
+                .putString("roomId", roomId)
+                .putString("subId", subId)
+                .putString("keyB64", keyB64)
+                .putString("senderName", senderName)
+                .apply()
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        if (token.isNullOrBlank()) return@addOnSuccessListener
+                        prefs.edit().putString("fcmToken", token).apply()
+                        Thread {
+                            try {
+                                val url = java.net.URL("https://chat-boy-ai.onrender.com/api/fcm-register")
+                                val conn = url.openConnection() as java.net.HttpURLConnection
+                                conn.requestMethod = "POST"
+                                conn.connectTimeout = 10000
+                                conn.readTimeout = 10000
+                                conn.setRequestProperty("Content-Type", "application/json")
+                                conn.doOutput = true
+                                val payload = org.json.JSONObject()
+                                    .put("roomId", roomId)
+                                    .put("subId", subId)
+                                    .put("token", token)
+                                    .toString()
+                                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                                conn.responseCode
+                                conn.disconnect()
+                            } catch (_: Exception) {}
+                        }.start()
+                    }
+            } catch (_: Exception) {}
+        }
 
         @JavascriptInterface
         fun notifyWithReply(
