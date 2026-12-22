@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1010131972423",
+    "project_id": "chat-boy-ai-fcm",
+    "storage_bucket": "chat-boy-ai-fcm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010131972423:android:5138dfc6f27d5250595c62",
+        "android_client_info": {
+          "package_name": "com.cid0980.chatboy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBAm6zc0sfUNefflM-a_qBJv6qsBWdLwHc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
