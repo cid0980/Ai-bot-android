@@ -58,14 +58,14 @@ class MainActivity : AppCompatActivity() {
         isInForeground = true
         if (::webView.isInitialized) {
             webView.onResume()
-            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',vis:true}));}catch(e){}}", null)
+            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',on:true}));}catch(e){}}", null)
         }
     }
 
     override fun onPause() {
         isInForeground = false
         if (::webView.isInitialized) {
-            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',vis:false}));}catch(e){}}", null)
+            webView.evaluateJavascript("if(window.__cbActiveWS && window.__cbActiveWS.readyState===1){try{window.__cbActiveWS.send(JSON.stringify({type:'vis',on:false}));}catch(e){}}", null)
         }
         super.onPause()
         // Intentionally do NOT pause WebView timers so incoming WebSocket messages
