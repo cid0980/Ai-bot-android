@@ -4,8 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Base64
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import org.json.JSONObject
 import java.io.OutputStreamWriter
@@ -27,7 +25,6 @@ class ReplyReceiver : BroadcastReceiver() {
         val subId = intent.getStringExtra(NotificationHelper.EXTRA_SUB_ID) ?: return
         val keyB64 = intent.getStringExtra(NotificationHelper.EXTRA_KEY_B64) ?: return
         val sender = intent.getStringExtra(NotificationHelper.EXTRA_SENDER) ?: ""
-        val notifId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIF_ID, 1)
 
         val pendingResult = goAsync()
         Thread {
@@ -53,16 +50,17 @@ class ReplyReceiver : BroadcastReceiver() {
                 val code = conn.responseCode
                 conn.disconnect()
 
-                val doneText = if (code in 200..299) "Sent: $replyText" else "Reply failed (HTTP $code)"
-                val updated = NotificationCompat.Builder(context, NotificationHelper.CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.stat_notify_chat)
-                    .setContentTitle("Chat Boy AI")
-                    .setContentText(doneText)
-                    .setAutoCancel(true)
-                    .build()
-                try {
-                    NotificationManagerCompat.from(context).notify(notifId, updated)
-                } catch (_: SecurityException) { }
+                val display = if (code in 200..299) replyText else "Failed (HTTP $code): $replyText"
+                NotificationHelper.showMessageNotification(
+                    context = context,
+                    title = "You",
+                    body = display,
+                    roomId = roomId,
+                    subId = subId,
+                    keyB64 = keyB64,
+                    senderName = sender,
+                    isSelf = true
+                )
             } catch (_: Exception) {
                 // Keep quiet; user can open app to retry.
             } finally {
